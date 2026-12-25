@@ -5,14 +5,35 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Find project (unzips AuraEdit.zip if needed)
+        run: |
+          if [ -z "$(find . -name settings.gradle.kts)" ]; then
+            for z in *.zip; do
+              if [ -f "$z" ]; then unzip -o "$z" -d unzipped; fi
+            done
+          fi
+          FILE=$(find . -name settings.gradle.kts | head -n 1)
+          if [ -z "$FILE" ]; then
+            echo "Project not found. Upload AuraEdit.zip to the top level of the repo."
+            ls -R
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$FILE")" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '17' }
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.9' }
-      - run: gradle wrapper --gradle-version 8.9
-      - run: chmod +x gradlew
-      - run: ./gradlew assembleDebug --stacktrace
+        with:
+          gradle-version: '8.9'
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle wrapper --gradle-version 8.9
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: AuraEdit-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
